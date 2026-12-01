@@ -1,0 +1,1 @@
+export function notifyLoss(generation) { queueMicrotask(() => window.dispatchEvent(new CustomEvent('rsdraw-device-lost', {detail: generation}))); }

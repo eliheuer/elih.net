@@ -1,0 +1,37 @@
+---
+title: 'rsdraw, a Rust whiteboard'
+description: 'A freehand drawing and diagram editor for the desktop and browser, with one Rust engine for both.'
+date: 2026-12-01
+tags: ['rust', 'tools', 'design']
+authors: ['elih']
+draft: false
+---
+
+rsdraw is an infinite canvas for sketches and diagrams. I built it in Rust, using tldraw as a reference for how the drawing tools should behave. <a href="/rsdraw/" data-astro-reload>Open rsdraw in your browser</a>.
+
+<img src="/og/rsdraw.png" width="2560" height="1600" alt="A blue rectangle labeled Sketch leads to a purple diamond labeled Good? An orange cloud marks one answer. A curved arrow labeled not yet leads back to Sketch." />
+
+The diagram above uses three of the twenty geometric shapes. Double-click a shape to give it a label. Drag an arrow between two shapes, then pull its middle handle to bend it. The dashed return arrow has its own label. A note can sit at an angle beside the drawing. A saved `.rsdraw` file keeps the shapes, labels, and pages editable. PNG export gives you an image of the selection or the whole page.
+
+## The same drawing engine in a browser
+
+The desktop app uses Xilem and Masonry for its window. The Rust editor owns the document, the tools, and the undo history. It takes pointer and keyboard input and produces a scene to paint. The browser build compiles the editor, toolbar, and menus to WebAssembly. The browser host handles events and file downloads. A change to the way an arrow bends reaches both versions.
+
+I used the same rendering order as the Runebender font editor. rsdraw tries WebGPU first and WebGL2 next. Both paths paint the scene with Vello Hybrid. When neither GPU backend starts, Vello CPU renders the scene into pixels for a 2D canvas. [Runebender's browser build](https://github.com/fontgarden/runebender/tree/main/web)
+
+Zed took a related approach with Delta. The team compiled its Rust application to WebAssembly and used WebGL to draw it in the browser. A collaborator can follow a link and open the application. I wanted someone reading this post to be able to pick up the pen. [Introducing Delta](https://zed.dev/blog/introducing-delta) · [How we got GPUI into the browser](https://www.youtube.com/watch?v=4fj9CynHK64&t=5s)
+
+## The cost of an eraser stroke
+
+Dragging the eraser across a patch of ink marks every stroke it touches. Releasing the pointer removes them together. The first version sampled the pointer's path and walked the page for each sample. On a page full of long strokes it could flatten the same curves several times during one movement.
+
+The editor now keeps the geometry of a finished stroke and reuses it until the stroke changes. It checks the bounds first. For long strokes it also keeps a bounding box for each group of 32 line segments. The eraser can skip an entire group when the pointer is far away.
+
+I measured one page with 400 strokes of 1,024 input points each. Thirty-two strokes overlap. The approach is the first move into the bounds of those strokes. The sweep moves 32 pixels across all of them after their geometry is cached. I timed each pointer event in a native release build on a Mac and took the median of seven runs. The timer stops before the screen is painted.
+
+| Move | Before | After |
+| --- | ---: | ---: |
+| Approach | 2.54 ms | 0.53 ms |
+| Sweep | 5.33 ms | 0.010 ms |
+
+The benchmark checks the IDs of the marked strokes as well as the elapsed time. It runs with `cargo bench -p rsdraw_core --bench canvas`. The editor and the benchmark are available under the GPL. [Source code](https://github.com/eliheuer/rsdraw) · [Canvas benchmark](https://github.com/eliheuer/rsdraw/blob/66541c8fc17f22fd6d0105715ff42272e6d8670f/crates/rsdraw_core/benches/canvas.rs)
