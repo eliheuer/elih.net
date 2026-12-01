@@ -22,7 +22,6 @@ const author =
 const postId = post.id.split('/')[0] // Get the post ID (folder name)
 const socialImageUrl = new URL(`/og/${postId}.png`, Astro.site).toString()
 const socialImageDimensions = {
-  rsdraw: { width: 2560, height: 1600 },
   'diffuse-value-capture': { width: 1200, height: 630 },
   img2bez: { width: 2400, height: 1260 },
   'virtua-grotesk': { width: 2520, height: 1320 },
